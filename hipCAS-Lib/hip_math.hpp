@@ -94,11 +94,8 @@ inline __device__ half3 lerph(const half3 v0, const half3 v1, const half t) {
 // converts a half in the range [0,1] to an unsigned char in the range [0,255]
 inline __device__ unsigned char halfToUchar(const half value) {
 #if defined(__HIP_PLATFORM_NVIDIA__)
-    // native and fast PTX F2I.U8 instruction, not supported by HIP yet
-    // NOTE: __half2uchar_rz(value * 255.0f) is the optimal, but for CUDA 12.4 it applies its slow path (fixed in 13.1)
-    unsigned int res;
-    asm("cvt.rzi.u8.f16 %0, %1;" : "=r"(res) : "h"(__half_as_short(value * 255.0f)));
-    return static_cast<unsigned char>(res);
+    // compiles to the native and fast PTX F2I.U8 instruction, not supported by HIP yet
+    return __half2uchar_rz(value * 255.0f);
 #else
     // AMD fallback
     return static_cast<unsigned char>(value * 255.0f);

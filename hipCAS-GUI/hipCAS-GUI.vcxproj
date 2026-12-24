@@ -30,26 +30,26 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseDebugLibraries>true</UseDebugLibraries>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseDebugLibraries>true</UseDebugLibraries>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseDebugLibraries>false</UseDebugLibraries>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseDebugLibraries>false</UseDebugLibraries>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
@@ -59,7 +59,7 @@
     <Import Project="$(QtMsBuild)\qt_defaults.props" />
   </ImportGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'" Label="QtSettings">
-    <QtInstall>6.8.0_msvc2022_64</QtInstall>
+    <QtInstall>6.12.0_msvc2022_64</QtInstall>
     <QtModules>core;gui;widgets</QtModules>
     <QtBuildConfig>debug</QtBuildConfig>
     <QtDeployDir>@(_-->'%(OutDir)hipCAS-GUI')</QtDeployDir>
@@ -68,7 +68,7 @@
     <QtDeployCopyFiles>true</QtDeployCopyFiles>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'" Label="QtSettings">
-    <QtInstall>6.8.0_msvc2022_64</QtInstall>
+    <QtInstall>6.12.0_msvc2022_64</QtInstall>
     <QtModules>core;gui;widgets</QtModules>
     <QtBuildConfig>debug</QtBuildConfig>
     <QtDeployDir>@(_-->'%(OutDir)hipCAS-GUI')</QtDeployDir>
@@ -77,7 +77,7 @@
     <QtDeployCopyFiles>true</QtDeployCopyFiles>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'" Label="QtSettings">
-    <QtInstall>6.8.0_msvc2022_64</QtInstall>
+    <QtInstall>6.12.0_msvc2022_64</QtInstall>
     <QtModules>core;gui;widgets</QtModules>
     <QtBuildConfig>release</QtBuildConfig>
     <QtDeploy>true</QtDeploy>
@@ -86,7 +86,7 @@
     <QtDeployCopyFiles>true</QtDeployCopyFiles>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'" Label="QtSettings">
-    <QtInstall>6.8.0_msvc2022_64</QtInstall>
+    <QtInstall>6.12.0_msvc2022_64</QtInstall>
     <QtModules>core;gui;widgets</QtModules>
     <QtBuildConfig>release</QtBuildConfig>
     <QtDeploy>true</QtDeploy>
@@ -148,7 +148,8 @@
     </ClCompile>
     <PostBuildEvent>
       <Command>xcopy "$(OutDir)hipCAS-Lib.dll" "$(OutDir)hipCAS-GUI\" /y /D
-xcopy "$(HIP_PATH)bin\amdhip64_7.dll" "$(OutDir)hipCAS-GUI\" /y /D</Command>
+xcopy "$(HIP_PATH)bin\amdhip64_7.dll" "$(OutDir)hipCAS-GUI\" /y /D
+xcopy "$(HIP_PATH)bin\amd_comgr_3.dll" "$(OutDir)hipCAS-GUI\" /y /D</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'">
@@ -179,7 +180,8 @@ xcopy "$(HIP_PATH)bin\amdhip64_7.dll" "$(OutDir)hipCAS-GUI\" /y /D</Command>
     </ClCompile>
     <PostBuildEvent>
       <Command>xcopy "$(OutDir)hipCAS-Lib.dll" "$(OutDir)hipCAS-GUI\" /y /D
-xcopy "$(HIP_PATH)bin\amdhip64_7.dll" "$(OutDir)hipCAS-GUI\" /y /D</Command>
+xcopy "$(HIP_PATH)bin\amdhip64_7.dll" "$(OutDir)hipCAS-GUI\" /y /D
+xcopy "$(HIP_PATH)bin\amd_comgr_3.dll" "$(OutDir)hipCAS-GUI\" /y /D</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'" Label="Configuration">

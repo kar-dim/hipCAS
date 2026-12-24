@@ -40,8 +40,8 @@ The solution provides multiple build configurations, each targeting a specific b
 | `CUDA_Release`   | CUDA        | CUDA backend. Built by nvcc. Runs only on NVIDIA GPUs. |
 | `CUDA_Debug`     | CUDA        | CUDA backend (debug build). |
 
-1. HIP Windows ROCm SDK v7.1 is used.
-2. For the CUDA CAS DLL Implementation, ```CUDA Toolkit 12.4``` is required, in order to link with the CUDA libraries and to include the CUDA header files. Higher versions **are not supported** by ROCm v7.1. The Environment Variable ```CUDA_PATH_V12_4``` should be defined (automatically when installing CUDA toolkit, usually with this default value: ```C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.4```).
+1. HIP Windows ROCm SDK v7.2 is used. The Environment Variable ```HIP_PATH``` should be defined (automatically when installing the HIP SDK). The AMD configurations also require the ```MSVC v143``` build tools component in Visual Studio 2026, because the clang compiler of HIP SDK v7.2 does not support the headers of newer MSVC versions.
+2. For the CUDA CAS DLL Implementation, ```CUDA Toolkit 13.4``` is required, including its Visual Studio Integration component. The Environment Variable ```CUDA_PATH_V13_4``` should be defined (automatically when installing CUDA toolkit, usually with this default value: ```C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.4```).
 3. The Qt GUI application requires Qt MSVC (tested with version 6.8.0) in order to use the Qt framework.
 4. When building the GUI project, the tool ```windeployqt``` is called in order to copy the required Qt dependencies for running the application. Also, the DLL is copied in the GUI application's output folder.
 
