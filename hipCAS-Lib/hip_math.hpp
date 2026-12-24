@@ -2,10 +2,18 @@
 #include "hip/hip_runtime.h"
 #include <hip/hip_fp16.h>
 
+// min/max of half and half2, if one operand is NaN the other one is returned
 #if defined(__HIP_PLATFORM_AMD__)
-// HIP is missing for AMD half2 min/max intrinsics
-inline __device__ half2 __hmin2(const half2 a, const half2 b) { return __halves2half2(__hmin(__low2half(a), __low2half(b)), __hmin(__high2half(a), __high2half(b))); }
-inline __device__ half2 __hmax2(const half2 a, const half2 b) { return __halves2half2(__hmax(__low2half(a), __low2half(b)), __hmax(__high2half(a), __high2half(b))); }
+// native (packed) instructions: __hmin/__hmax check for NaN in software, and the half2 versions are missing
+inline __device__ half minh(const half a, const half b) { return __half_raw{__builtin_elementwise_minnum(static_cast<__half_raw>(a).data, static_cast<__half_raw>(b).data)}; }
+inline __device__ half maxh(const half a, const half b) { return __half_raw{__builtin_elementwise_maxnum(static_cast<__half_raw>(a).data, static_cast<__half_raw>(b).data)}; }
+inline __device__ half2 minh(const half2 a, const half2 b) { return __half2{__builtin_elementwise_minnum(static_cast<__half2_raw>(a).data, static_cast<__half2_raw>(b).data)}; }
+inline __device__ half2 maxh(const half2 a, const half2 b) { return __half2{__builtin_elementwise_maxnum(static_cast<__half2_raw>(a).data, static_cast<__half2_raw>(b).data)}; }
+#else
+inline __device__ half minh(const half a, const half b) { return __hmin(a, b); }
+inline __device__ half maxh(const half a, const half b) { return __hmax(a, b); }
+inline __device__ half2 minh(const half2 a, const half2 b) { return __hmin2(a, b); }
+inline __device__ half2 maxh(const half2 a, const half2 b) { return __hmax2(a, b); }
 #endif
 
 // RGB half values
@@ -36,13 +44,21 @@ inline __device__ half3 make_half3(const float4 x) { return half3{__floats2half2
 // Math functions
 ////////////////////////////////////////////////////////////////////////////////
 
-inline __device__ half3 hmin3(const half3 a, const half3 b) { return half3{__hmin2(a.x, b.x), __hmin(a.y, b.y)}; }
+inline __device__ half3 hmin3(const half3 a, const half3 b) { return half3{minh(a.x, b.x), minh(a.y, b.y)}; }
 
-inline __device__ half3 hmax3(const half3 a, const half3 b) { return half3{__hmax2(a.x, b.x), __hmax(a.y, b.y)}; }
+inline __device__ half3 hmax3(const half3 a, const half3 b) { return half3{maxh(a.x, b.x), maxh(a.y, b.y)}; }
 
-inline __device__ half powh(const half base, const half exp) { return __float2half(__powf(__half2float(base), __half2float(exp))); }
+// base must be positive
+inline __device__ half powh(const half base, const half exp) {
+#if defined(__HIP_PLATFORM_AMD__)
+    // __powf is slow for AMD, because it handles every special case
+    return __float2half(exp2f(__half2float(exp) * log2f(__half2float(base))));
+#else
+    return __float2half(__powf(__half2float(base), __half2float(exp)));
+#endif
+}
 
-inline __device__ half3 h3rsqrt(const half3 x) { return make_half3(h2rsqrt(x.x), hrsqrt(x.y)); }
+inline __device__ half3 h3sqrt(const half3 x) { return make_half3(h2sqrt(x.x), hsqrt(x.y)); }
 
 inline __device__ half3 h3rcp(const half3 x) { return make_half3(h2rcp(x.x), hrcp(x.y)); }
 
@@ -75,9 +91,9 @@ inline __device__ half3 operator*(const half3 a, const half b) { return make_hal
 // Various utility functions
 ////////////////////////////////////////////////////////////////////////////////
 
-inline __device__ half hclamp(const half f, const half a, const half b) { return __hmin(__hmax(f, a), b); }
+inline __device__ half hclamp(const half f, const half a, const half b) { return minh(maxh(f, a), b); }
 
-inline __device__ half2 hclamp2(const half2 f, const half2 a, const half2 b) { return __hmin2(__hmax2(f, a), b); }
+inline __device__ half2 hclamp2(const half2 f, const half2 a, const half2 b) { return minh(maxh(f, a), b); }
 
 // clamp half3 values to [0,1]
 inline __device__ half3 saturateh(const half3 x) {
@@ -94,11 +110,11 @@ inline __device__ half3 lerph(const half3 v0, const half3 v1, const half t) {
 // converts a half in the range [0,1] to an unsigned char in the range [0,255]
 inline __device__ unsigned char halfToUchar(const half value) {
 #if defined(__HIP_PLATFORM_NVIDIA__)
-    // compiles to the native and fast PTX F2I.U8 instruction, not supported by HIP yet
+    // compiles to a single native F2I.U8 instruction (PTX: cvt.rzi.u8.f16), which also saturates to [0,255]
     return __half2uchar_rz(value * 255.0f);
 #else
-    // AMD fallback
-    return static_cast<unsigned char>(value * 255.0f);
+    // __half2uchar_rz is not available for AMD (HIP 7.2), clamp first: a plain cast wraps around on overshoot
+    return static_cast<unsigned char>(hclamp(value, HIPRT_ZERO_FP16, HIPRT_ONE_FP16) * 255.0f);
 #endif
 }
 

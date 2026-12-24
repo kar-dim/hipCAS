@@ -11,13 +11,13 @@ constexpr int RGBA = 1;
 //			 casMode: whether the output image should be written as interleaved RGBA or planar RGB
 // Params:   texObj: input (sRGB) texture object
 //		     sharpenStrength: sharpening strength
-//		     contrastAdaption: contrast adaption
+//		     peak: weight of the neighboring pixels at full sharpening, -1 / (8 - 3 * contrast adaption)
 //		     casOutput: output buffer
 //		     height: height of the input texture
 //		     width: width of the input texture
 // Returns:  None
 template <class T, bool hasAlpha, int casMode>
-__global__ void cas(hipTextureObject_t texObj, const float sharpenStrength, const float contrastAdaption, T* casOutput, const unsigned int height, const unsigned int width) {
+__global__ void cas(hipTextureObject_t texObj, const float sharpenStrength, const float peak, T* casOutput, const unsigned int height, const unsigned int width) {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
     const int outputIndex = (y * width) + x;
@@ -64,10 +64,10 @@ __global__ void cas(hipTextureObject_t texObj, const float sharpenStrength, cons
     mxRGB += mxRGB2;
 
     // Smooth minimum distance to signal limit divided by smooth max.
-    const half3 ampRGB = h3rsqrt(saturateh(hmin3(mnRGB, __float2half(2.0f) - mxRGB) * h3rcp(mxRGB)));
+    const half3 ampRGB = h3sqrt(saturateh(hmin3(mnRGB, __float2half(2.0f) - mxRGB) * h3rcp(mxRGB)));
 
     // Shaping amount of sharpening.
-    const half3 wRGB = -h3rcp(ampRGB * (__float2half(-3.0f) * __float2half(contrastAdaption) + __float2half(8.0f)));
+    const half3 wRGB = ampRGB * __float2half(peak);
     const half3 rcpWeightRGB = h3rcp(__float2half(4.0f) * wRGB + __float2half(1.0f));
 
     //						  0 w 0

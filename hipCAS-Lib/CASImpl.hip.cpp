@@ -50,15 +50,17 @@ void CASImpl::destroyBuffers() {
 // calls CAS kernel on the texture data, return sharpened image as unsigned char buffer (pinned memory of this CAS instance)
 const unsigned char* CASImpl::sharpenImage(const int casMode, const float sharpenStrength, const float contrastAdaption) {
     const dim3 gridSize = hip_utils::gridSizeCalculate(blockSize, rows, cols);
+    // same for every pixel, so calculate it only once here
+    const float peak = -1.0f / (8.0f - 3.0f * contrastAdaption);
     // enqueue CAS kernel with Alpha channel output or not, or RGB planar or interleaved output based on param casMode
     if (hasAlpha && casMode == PLANAR_RGB)
-        cas<unsigned char, true, PLANAR_RGB><<<gridSize, blockSize>>>(texObj, sharpenStrength, contrastAdaption, reinterpret_cast<unsigned char*>(casOutputBuffer), rows, cols);
+        cas<unsigned char, true, PLANAR_RGB><<<gridSize, blockSize>>>(texObj, sharpenStrength, peak, reinterpret_cast<unsigned char*>(casOutputBuffer), rows, cols);
     else if (hasAlpha && casMode == INTERLEAVED_RGBA)
-        cas<uchar4, true, INTERLEAVED_RGBA><<<gridSize, blockSize>>>(texObj, sharpenStrength, contrastAdaption, reinterpret_cast<uchar4*>(casOutputBuffer), rows, cols);
+        cas<uchar4, true, INTERLEAVED_RGBA><<<gridSize, blockSize>>>(texObj, sharpenStrength, peak, reinterpret_cast<uchar4*>(casOutputBuffer), rows, cols);
     else if (!hasAlpha && casMode == PLANAR_RGB)
-        cas<unsigned char, false, PLANAR_RGB><<<gridSize, blockSize>>>(texObj, sharpenStrength, contrastAdaption, reinterpret_cast<unsigned char*>(casOutputBuffer), rows, cols);
+        cas<unsigned char, false, PLANAR_RGB><<<gridSize, blockSize>>>(texObj, sharpenStrength, peak, reinterpret_cast<unsigned char*>(casOutputBuffer), rows, cols);
     else
-        cas<uchar3, false, INTERLEAVED_RGBA><<<gridSize, blockSize>>>(texObj, sharpenStrength, contrastAdaption, reinterpret_cast<uchar3*>(casOutputBuffer), rows, cols);
+        cas<uchar3, false, INTERLEAVED_RGBA><<<gridSize, blockSize>>>(texObj, sharpenStrength, peak, reinterpret_cast<uchar3*>(casOutputBuffer), rows, cols);
 
     // copy from GPU to HOST
     hipMemcpy(hostOutputBuffer, casOutputBuffer, totalBytes, hipMemcpyDeviceToHost);
