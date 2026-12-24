@@ -117,9 +117,13 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'">
+    <LocalDebuggerEnvironment>$(LocalDebuggerEnvironment.Replace('%PATH%', '$(HIP_PATH)bin;%PATH%'))</LocalDebuggerEnvironment>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'">
+    <LocalDebuggerEnvironment>$(LocalDebuggerEnvironment.Replace('%PATH%', '$(HIP_PATH)bin;%PATH%'))</LocalDebuggerEnvironment>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'">
     <ClCompile>
       <LanguageStandard>stdcpp20</LanguageStandard>

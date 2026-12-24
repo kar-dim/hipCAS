@@ -4,7 +4,7 @@
        Replaces AMD's "HIP clang" platform toolset, whose Visual Studio extension does not support VS 2026.
        The project uses the v143 toolset because the newer MSVC headers require Clang 22 (HIP 7.2 ships Clang 21). -->
   <PropertyGroup>
-    <HipOffloadArch>gfx1030,gfx1036,gfx1100,gfx1101,gfx1102,gfx1151,gfx1200,gfx1201</HipOffloadArch>
+    <HipOffloadArch>gfx10-3-generic,gfx11-generic,gfx12-generic</HipOffloadArch>
     <HipClangCommand>"$(HIP_PATH)bin\clang++.exe" -x hip -c -std=c++20 --offload-arch=$(HipOffloadArch) -Xmicrosoft-visualc-tools-root "$(VCToolsInstallDir.TrimEnd('\'))" $(HipClangOptions) -D__HIP_PLATFORM_AMD__ -DCAS_EXPORT -Wall -Wextra -Wno-unused-value -Wno-sign-compare -fdiagnostics-format=msvc -fdiagnostics-absolute-paths</HipClangCommand>
   </PropertyGroup>
   <ItemDefinitionGroup>
