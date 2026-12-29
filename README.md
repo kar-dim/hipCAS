@@ -98,7 +98,7 @@ Open `hipCAS.sln`, choose `Release` or `Debug` and build the solution. It has th
 | `hipCAS-CUDA` | `hipCAS-CUDA.dll` | CUDA 13.5 `nvcc` with `v145` | `sm_75`, `sm_86`, `sm_89` |
 | `hipCAS-GUI` | `hipCAS-GUI.exe` | MSVC `v145` | |
 
-Both DLLs are compiled from the same source files in `hipCAS-Lib`. The application and the DLLs are copied to `x64\Release\hipCAS-GUI` or `x64\Debug\hipCAS-GUI`. The application also works with only one of the DLLs.
+Both DLLs are compiled from the same source files in `hipCAS-Lib`. The build output is in `x64\Release` or `x64\Debug`. The application also works with only one of the DLLs.
 
 NOTE: Without the CUDA Toolkit the build shows a warning and skips `hipCAS-CUDA.dll`. The HIP SDK is needed for both DLLs.
 

@@ -66,6 +66,7 @@
       <SubSystem>Console</SubSystem>
       <AdditionalLibraryDirectories>$(HIP_PATH)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>amdhip64.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <ImportLibrary>$(IntDir)$(TargetName).lib</ImportLibrary>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
@@ -74,6 +75,7 @@
     </ClCompile>
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <ProgramDatabaseFile>$(IntDir)$(TargetName).pdb</ProgramDatabaseFile>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -81,6 +83,7 @@
       <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
@@ -105,12 +108,11 @@
   <Target Name="HipCasSkipBuild">
     <Warning Text="hipCAS-AMD.dll is not built: the HIP SDK was not found (HIP_PATH)." />
   </Target>
-  <!-- Copies the plugin and the HIP runtime (for PCs without the HIP SDK) to the folder that can be shipped -->
+  <!-- Copies the HIP runtime (for PCs without the HIP SDK) next to the DLL -->
   <Target Name="HipCasDeployPlugin" AfterTargets="Build" Condition="'$(HipSdkFound)'=='true'">
     <ItemGroup>
       <HipRuntimeDll Include="$(HIP_PATH)bin\amdhip64_7.dll;$(HIP_PATH)bin\amd_comgr_3.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(HipRuntimeDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(TargetPath);@(HipRuntimeDll)" DestinationFolder="$(OutDir)hipCAS-GUI" SkipUnchangedFiles="true" />
   </Target>
 </Project>

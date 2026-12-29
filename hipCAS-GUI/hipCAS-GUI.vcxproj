@@ -86,10 +86,12 @@
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <ProgramDatabaseFile>$(IntDir)$(TargetName).pdb</ProgramDatabaseFile>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
     <ClCompile>
+      <DebugInformationFormat>None</DebugInformationFormat>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
     </ClCompile>
@@ -157,27 +159,24 @@
       <MsvcCrtDll Include="$(VCInstallDir)Redist\MSVC\$(VCToolsRedistVersion)\$(HipCasCrtSubDir)\*.dll" Condition="Exists('$(VCInstallDir)Redist\MSVC\$(VCToolsRedistVersion)\$(HipCasCrtSubDir)')" />
       <MsvcCrtDll Include="$(UniversalCRTSdkDir)bin\$(TargetPlatformVersion)\x64\ucrt\ucrtbased.dll" Condition="'$(Configuration)'=='Debug' and Exists('$(UniversalCRTSdkDir)bin\$(TargetPlatformVersion)\x64\ucrt\ucrtbased.dll')" />
     </ItemGroup>
-    <Copy SourceFiles="@(ImageLibDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(ImageLibDll);@(MsvcCrtDll)" DestinationFolder="$(OutDir)hipCAS-GUI" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ImageLibDll);@(MsvcCrtDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="HipCasDeployLicenses" AfterTargets="Build">
     <ItemGroup>
       <HipCasLicenseFile Include="$(SolutionDir)LICENSES\*" />
     </ItemGroup>
-    <MakeDir Directories="$(OutDir)hipCAS-GUI\licenses" />
-    <Copy SourceFiles="$(SolutionDir)LICENSE" DestinationFolder="$(OutDir)hipCAS-GUI" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(HipCasLicenseFile)" DestinationFolder="$(OutDir)hipCAS-GUI\licenses" SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(OutDir)licenses" />
+    <Copy SourceFiles="$(SolutionDir)LICENSE" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(HipCasLicenseFile)" DestinationFolder="$(OutDir)licenses" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="HipCasForgetQtDeploy" AfterTargets="Clean">
     <Delete Files="$(IntDir)windeployqt.stamp" />
   </Target>
-  <Target Name="HipCasForgetMissingQtDeploy" BeforeTargets="HipCasDeployQt" Condition="!Exists('$(OutDir)hipCAS-GUI\Qt6Core.dll') AND !Exists('$(OutDir)hipCAS-GUI\Qt6Cored.dll')">
+  <Target Name="HipCasForgetMissingQtDeploy" BeforeTargets="HipCasDeployQt" Condition="!Exists('$(OutDir)Qt6Core.dll') AND !Exists('$(OutDir)Qt6Cored.dll')">
     <Delete Files="$(IntDir)windeployqt.stamp" />
   </Target>
   <Target Name="HipCasDeployQt" AfterTargets="Build" Inputs="$(MSBuildProjectFullPath);$(TargetPath)" Outputs="$(IntDir)windeployqt.stamp">
-    <MakeDir Directories="$(OutDir)hipCAS-GUI" />
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(OutDir)hipCAS-GUI" SkipUnchangedFiles="true" />
-    <Exec Command="&quot;$(QtToolsPath)\windeployqt.exe&quot; --$(QtBuildConfig) --dir &quot;$(OutDir)hipCAS-GUI&quot; --no-compiler-runtime --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw --no-translations --skip-plugin-types generic,networkinformation,tls --no-network &quot;$(OutDir)hipCAS-GUI\$(TargetFileName)&quot;" />
+    <Exec Command="&quot;$(QtToolsPath)\windeployqt.exe&quot; --$(QtBuildConfig) --no-compiler-runtime --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw --no-translations --skip-plugin-types generic,networkinformation,tls --no-network &quot;$(TargetPath)&quot;" />
     <Touch Files="$(IntDir)windeployqt.stamp" AlwaysCreate="true" />
   </Target>
   <ImportGroup Label="ExtensionTargets">
