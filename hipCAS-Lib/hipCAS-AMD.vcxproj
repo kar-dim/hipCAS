@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- hipCAS-AMD.dll: compiles the same files as hipCAS-CUDA.vcxproj, but with the clang of the HIP SDK instead of cl.
+       It replaces the "HIP clang" platform toolset of AMD, whose Visual Studio extension does not support VS 2026.
+       The toolset is v143 because the newer MSVC headers require Clang 22 (HIP 7.2 has Clang 21). -->
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{0DA55164-81A4-4906-9CF2-ADFCC91A25C0}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>hipCAS_Lib</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <!-- Visual Studio does not notice changes in headers that only the GPU compiler reads (FSR1.hpp). MSBuild does. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <IntDir>$(Platform)\$(ProjectName)\$(Configuration)\</IntDir>
+    <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\</OutDir>
+    <LinkIncremental>false</LinkIncremental>
+    <LinkIncremental Condition="'$(Configuration)'=='Debug'">true</LinkIncremental>
+  </PropertyGroup>
+  <PropertyGroup Label="HIP">
+    <HipSdkFound Condition="Exists('$(HIP_PATH)bin\clang++.exe')">true</HipSdkFound>
+    <HipOffloadArch>gfx10-3-generic,gfx11-generic,gfx12-generic</HipOffloadArch>
+    <!-- fast math only for the GPU code -->
+    <HipClangOptions>-O2 -Xarch_device -ffast-math -ffunction-sections -fms-runtime-lib=dll -DNDEBUG</HipClangOptions>
+    <HipClangOptions Condition="'$(Configuration)'=='Debug'">-O0 -g -Xarch_device -ffast-math -fms-runtime-lib=dll_dbg</HipClangOptions>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <!-- Only for IntelliSense -->
+    <ClCompile>
+      <PreprocessorDefinitions>_CONSOLE;__HIP_PLATFORM_AMD__;CAS_EXPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(HIP_PATH)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <CustomBuild>
+      <Message>%(Filename)%(Extension) (HIP clang)</Message>
+      <Command>"$(HIP_PATH)bin\clang++.exe" -x hip -c -std=c++20 --offload-arch=$(HipOffloadArch) -parallel-jobs=4 -Xmicrosoft-visualc-tools-root "$(VCToolsInstallDir.TrimEnd('\'))" $(HipClangOptions) -D__HIP_PLATFORM_AMD__ -DCAS_EXPORT -Wall -Wextra -Wno-unused-value -Wno-sign-compare -fdiagnostics-format=msvc -fdiagnostics-absolute-paths "%(FullPath)" -o "$(IntDir)%(Filename)%(Extension).obj"</Command>
+      <Outputs>$(IntDir)%(Filename)%(Extension).obj</Outputs>
+      <AdditionalInputs>$(MSBuildProjectFullPath);$(ProjectDir)FSR1.hpp;$(ProjectDir)CASImpl.hpp;$(ProjectDir)hip_math.hpp;$(ProjectDir)hip_utils.hpp;$(ProjectDir)include\CASLibWrapper.h</AdditionalInputs>
+      <LinkObjects>true</LinkObjects>
+      <BuildInParallel>true</BuildInParallel>
+    </CustomBuild>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <AdditionalLibraryDirectories>$(HIP_PATH)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>amdhip64.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="FSR1.hpp" />
+    <ClInclude Include="CASImpl.hpp" />
+    <ClInclude Include="hip_math.hpp" />
+    <ClInclude Include="hip_utils.hpp" />
+    <ClInclude Include="include\CASLibWrapper.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="CASImpl.hip.cpp" />
+    <CustomBuild Include="hip_utils.hip.cpp" />
+    <CustomBuild Include="CASLibWrapper.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- Without the HIP SDK the other projects can still be built -->
+  <PropertyGroup Condition="'$(HipSdkFound)'!='true'">
+    <BuildDependsOn>HipCasSkipBuild</BuildDependsOn>
+  </PropertyGroup>
+  <Target Name="HipCasSkipBuild">
+    <Warning Text="hipCAS-AMD.dll is not built: the HIP SDK was not found (HIP_PATH)." />
+  </Target>
+  <!-- Copies the plugin and the HIP runtime (for PCs without the HIP SDK) to the folder that can be shipped -->
+  <Target Name="HipCasDeployPlugin" AfterTargets="Build" Condition="'$(HipSdkFound)'=='true'">
+    <ItemGroup>
+      <HipRuntimeDll Include="$(HIP_PATH)bin\amdhip64_7.dll;$(HIP_PATH)bin\amd_comgr_3.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(HipRuntimeDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetPath);@(HipRuntimeDll)" DestinationFolder="$(OutDir)hipCAS-GUI" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

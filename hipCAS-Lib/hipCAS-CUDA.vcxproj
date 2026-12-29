@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- hipCAS-CUDA.dll: compiles the same files as hipCAS-AMD.vcxproj, but with nvcc. -->
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{7208B304-6FD1-4CEC-9C43-59D92D44B9BF}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>hipCAS_Lib</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <!-- Visual Studio does not notice changes in headers that only the GPU compiler reads (FSR1.hpp). MSBuild does. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <!-- Before the CUDA import, which uses IntDir -->
+  <PropertyGroup>
+    <IntDir>$(Platform)\$(ProjectName)\$(Configuration)\</IntDir>
+    <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\</OutDir>
+    <LinkIncremental>false</LinkIncremental>
+    <LinkIncremental Condition="'$(Configuration)'=='Debug'">true</LinkIncremental>
+  </PropertyGroup>
+  <PropertyGroup Label="CUDA">
+    <CudaCustomization>$(VCTargetsPath)\BuildCustomizations\CUDA 13.5</CudaCustomization>
+    <CudaFound Condition="Exists('$(CudaCustomization).props') And Exists('$(HIP_PATH)include\hip\hip_runtime.h')">true</CudaFound>
+  </PropertyGroup>
+  <ImportGroup Label="ExtensionSettings">
+    <Import Condition="'$(CudaFound)'=='true'" Project="$(CudaCustomization).props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>_CONSOLE;__HIP_PLATFORM_NVIDIA__;CAS_EXPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(HIP_PATH)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
+      <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <DisableSpecificWarnings>4005;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <CudaCompile>
+      <CodeGeneration>compute_75,sm_75;compute_86,sm_86;compute_89,sm_89</CodeGeneration>
+      <FastMath>true</FastMath>
+      <AdditionalOptions>-std=c++20 --threads 0 -Xcompiler=/wd4553,/wd4005,/wd4018,/wd4996 --diag-suppress=174,221 %(AdditionalOptions)</AdditionalOptions>
+    </CudaCompile>
+    <Link>
+      <AdditionalDependencies>cudart_static.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <CudaCompile>
+      <HostDebugInfo>true</HostDebugInfo>
+    </CudaCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <WholeProgramOptimization>true</WholeProgramOptimization>
+    </ClCompile>
+    <CudaCompile>
+      <DebugInformationFormat>None</DebugInformationFormat>
+    </CudaCompile>
+    <Link>
+      <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="FSR1.hpp" />
+    <ClInclude Include="CASImpl.hpp" />
+    <ClInclude Include="hip_math.hpp" />
+    <ClInclude Include="hip_utils.hpp" />
+    <ClInclude Include="include\CASLibWrapper.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <CudaCompile Include="CASImpl.hip.cpp" />
+    <CudaCompile Include="hip_utils.hip.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="CASLibWrapper.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Condition="'$(CudaFound)'=='true'" Project="$(CudaCustomization).targets" />
+  </ImportGroup>
+  <!-- Without CUDA the other projects can still be built -->
+  <PropertyGroup Condition="'$(CudaFound)'!='true'">
+    <BuildDependsOn>HipCasSkipBuild</BuildDependsOn>
+  </PropertyGroup>
+  <Target Name="HipCasSkipBuild">
+    <Warning Text="hipCAS-CUDA.dll is not built: the CUDA Toolkit 13.5 or the headers of the HIP SDK (HIP_PATH) were not found." />
+  </Target>
+  <!-- Copies the plugin to the folder that can be shipped -->
+  <Target Name="HipCasDeployPlugin" AfterTargets="Build" Condition="'$(CudaFound)'=='true'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(OutDir)hipCAS-GUI" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

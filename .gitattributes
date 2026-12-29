@@ -3,6 +3,14 @@
 ###############################################################################
 * text=auto
 
+# Windows C++ source line endings
+hipCAS-GUI/**/*.cpp text eol=crlf
+hipCAS-GUI/**/*.hpp text eol=crlf
+hipCAS-GUI/**/*.h text eol=crlf
+hipCAS-Lib/**/*.cpp text eol=crlf
+hipCAS-Lib/**/*.hpp text eol=crlf
+hipCAS-Lib/**/*.h text eol=crlf
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #

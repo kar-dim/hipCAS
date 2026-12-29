@@ -1,33 +1,49 @@
 #pragma once
+#include "include/CASLibWrapper.h"
+#include <cstddef>
 #include <hip/hip_runtime.h>
 
-enum CASMode { PLANAR_RGB, INTERLEAVED_RGBA };
-
-// Main class responsible for managing HIP memory and calling the CAS kernel to sharpen the input image
+// per-context FSR 1.0 GPU pipeline with own stream and buffers, not thread-safe
 class CASImpl {
   private:
+    int deviceId;
+    hipStream_t stream;
+    hipEvent_t startEvent;
+    hipEvent_t stopEvent;
+
     hipTextureObject_t texObj;
     hipArray_t texArray;
-    void* casOutputBuffer;
+    unsigned int inRows;
+    unsigned int inCols;
+
+    // half4 EASU output, allocated only when upscaling with sharpening
+    uint2* easuBuffer;
+    size_t easuCapacity;
+
+    uchar4* outputBuffer;
     unsigned char* hostOutputBuffer;
-    bool hasAlpha;
-    unsigned int rows, cols;
-    unsigned long long totalBytes;
+    size_t outputCapacity;
+
     const dim3 blockSize{16, 16};
 
-    void initializeMemory();
+    bool initStreamAndEvents(char* errBuf, size_t errBufSize);
+    void destroyStreamAndEvents();
     void destroyBuffers();
+    bool ensureInputTexture(unsigned int cols, unsigned int rows, char* errBuf, size_t errBufSize);
+    bool ensureOutputBuffers(size_t bytes, char* errBuf, size_t errBufSize);
+    bool ensureEasuBuffer(size_t bytes, char* errBuf, size_t errBufSize);
+    bool finishKernel(const char* name, float* gpuTimeMs, char* errBuf, size_t errBufSize);
 
   public:
     CASImpl();
     ~CASImpl();
 
-    // delete move/copy ctors/operators, not useful for a DLL class
-    CASImpl(const CASImpl& other) = delete;
-    CASImpl(CASImpl&& other) noexcept = delete;
-    CASImpl& operator=(CASImpl&& other) noexcept = delete;
-    CASImpl& operator=(const CASImpl& other) = delete;
+    CASImpl(const CASImpl&) = delete;
+    CASImpl(CASImpl&&) noexcept = delete;
+    CASImpl& operator=(const CASImpl&) = delete;
+    CASImpl& operator=(CASImpl&&) noexcept = delete;
 
-    void reinitializeMemory(const bool hasAlpha, const unsigned char* hostRgbPtr, const unsigned int rows, const unsigned int cols);
-    const unsigned char* sharpenImage(const int casMode, const float sharpenStrength, const float contrastAdaption);
+    bool init(int devId, char* errBuf, size_t errBufSize);
+    bool supplyImage(const unsigned char* rgbaData, unsigned int cols, unsigned int rows, char* errBuf, size_t errBufSize);
+    const unsigned char* processImage(const CASParams& params, float* outGpuTimeMs, char* errBuf, size_t errBufSize);
 };

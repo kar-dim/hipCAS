@@ -1,59 +1,73 @@
 #pragma once
 
+#include "BackendManager.h"
+#include "FilterControls.h"
+#include "ImageCompareView.h"
+#include "ImageProcessing.h"
+#include "OutputQualityControl.h"
 #include <QAction>
+#include <QComboBox>
 #include <QImage>
 #include <QLabel>
 #include <QMainWindow>
-#include <QMouseEvent>
-#include <QPoint>
-#include <QScrollArea>
-#include <QSize>
-#include <QSlider>
+#include <QPushButton>
 #include <QString>
-#include <QVBoxLayout>
 #include <QTimer>
-#include <QWidget>
-#include <ZoomableLabel.h>
 
-// Main GUI Window class
-// holds all widgets and GUI logic
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
   public:
-    MainWindow(QWidget* parent = nullptr);
-    ~MainWindow();
-
-  private slots:
-    void openImage();
-    void saveImage();
-    void sliderValueChanged();
-    void sendZoomEvent(const int delta);
+    explicit MainWindow(QWidget* parent = nullptr);
+    ~MainWindow() override;
 
   protected:
-    void mousePressEvent(QMouseEvent* event) override;
-    void mouseMoveEvent(QMouseEvent* event) override;
-    void mouseReleaseEvent(QMouseEvent* event) override;
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+  private slots:
+    void openImageDialog();
+    void saveImage();
+    void openBatchDialog();
+    void onGpuChanged(int index);
+    void onReset();
+    void onSplitToggled(bool checked);
+    void onZoomChanged(double zoom);
+    void performProcessing();
 
   private:
-    const QString imageDialogFilterText{"Images (*.png *.jpg *.bmp *.webp *.tiff)"};
-    void setupMenu();
-    void setupSlider(QSlider* slider, QLabel* label, const int value, const int maxValue) const;
-    void setupImageView();
-    void setupMainWidget();
-    void addSliderLayout(QVBoxLayout* mainLayout, QSlider* slider, QLabel* label);
-    void updateImageView(const QImage& image, const bool resetScale);
-    void performSharpening();
+    const QString m_imageFilter{"Images (*.png *.jpg *.jpeg *.bmp *.webp *.tiff *.tif)"};
 
-    QImage userImage, sharpenedImage;
-    QSlider *sharpenStrength, *contrastAdaption;
-    ZoomableLabel* imageView;
-    QScrollArea* scrollArea;
-    QLabel *sharpenStrengthLabel, *contrastAdaptionLabel;
-    void* casObj;
-    QAction *openImageAction, *saveImageAction;
-    const QSize targetImageSize;
-    bool userImageHasAlpha;
-    QPoint lastMousePos;
-    QTimer* throttleTimer;
+    void setupMenu();
+    void setupControls();
+    void openImageFromPath(const QString& fileName);
+    void scheduleProcessing();
+    void showProcessedImage(const QImage& image, float gpuTimeMs);
+    void updateStatusBar();
+    void setControlsEnabled(bool enabled);
+
+    BackendManager m_backendManager;
+    ScopedCasContext m_ctx;
+    int m_currentGpuIndex = -1;
+
+    LoadedImage m_input;          // empty if no image is open
+    QImage m_processedImage;      // null if last run failed
+    bool m_inputUploaded = false; // true when m_ctx holds m_input
+    float m_lastGpuTimeMs = 0.0f;
+
+    ImageCompareView* m_imageView = nullptr;
+    QComboBox* m_gpuCombo = nullptr;
+    FilterControls* m_filterControls = nullptr;
+    QPushButton* m_resetBtn = nullptr;
+    QPushButton* m_splitBtn = nullptr;
+    QPushButton* m_fitBtn = nullptr;
+    QPushButton* m_actualBtn = nullptr;
+    QPushButton* m_batchBtn = nullptr;
+
+    QAction* m_saveAction = nullptr;
+    OutputQualityControl* m_outputQuality = nullptr;
+    QAction* m_splitAction = nullptr;
+    QLabel* m_statusLabel = nullptr;
+    QTimer* m_throttleTimer = nullptr;
 };

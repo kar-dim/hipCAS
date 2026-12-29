@@ -1,53 +1,29 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
-    <ProjectConfiguration Include="CUDA_Debug|x64">
-      <Configuration>CUDA_Debug</Configuration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
-    <ProjectConfiguration Include="CUDA_Release|x64">
-      <Configuration>CUDA_Release</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="AMD_Debug|x64">
-      <Configuration>AMD_Debug</Configuration>
-      <Platform>x64</Platform>
-    </ProjectConfiguration>
-    <ProjectConfiguration Include="AMD_Release|x64">
-      <Configuration>AMD_Release</Configuration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{77ECD4F7-FFEC-4F65-BBAD-4E4E90FF8F99}</ProjectGuid>
     <Keyword>QtVS_v304</Keyword>
-    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'">10.0</WindowsTargetPlatformVersion>
-    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'">10.0</WindowsTargetPlatformVersion>
-    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'">10.0</WindowsTargetPlatformVersion>
-    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'">10.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
     <QtMsBuild Condition="'$(QtMsBuild)'=='' OR !Exists('$(QtMsBuild)\qt.targets')">$(MSBuildProjectDirectory)\QtMsBuild</QtMsBuild>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <PlatformToolset>v145</PlatformToolset>
     <UseDebugLibraries>true</UseDebugLibraries>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'" Label="Configuration">
-    <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v145</PlatformToolset>
-    <UseDebugLibraries>true</UseDebugLibraries>
-    <CharacterSet>Unicode</CharacterSet>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'" Label="Configuration">
-    <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v145</PlatformToolset>
-    <UseDebugLibraries>false</UseDebugLibraries>
-    <WholeProgramOptimization>true</WholeProgramOptimization>
-    <CharacterSet>Unicode</CharacterSet>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <PlatformToolset>v145</PlatformToolset>
     <UseDebugLibraries>false</UseDebugLibraries>
@@ -58,217 +34,152 @@
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt_defaults.props')">
     <Import Project="$(QtMsBuild)\qt_defaults.props" />
   </ImportGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'" Label="QtSettings">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="QtSettings">
     <QtInstall>6.12.0_msvc2022_64</QtInstall>
     <QtModules>core;gui;widgets</QtModules>
     <QtBuildConfig>debug</QtBuildConfig>
-    <QtDeployDir>@(_-->'%(OutDir)hipCAS-GUI')</QtDeployDir>
-    <QtDeployDebugRelease>debug</QtDeployDebugRelease>
-    <QtDeploy>true</QtDeploy>
-    <QtDeployCopyFiles>true</QtDeployCopyFiles>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'" Label="QtSettings">
-    <QtInstall>6.12.0_msvc2022_64</QtInstall>
-    <QtModules>core;gui;widgets</QtModules>
-    <QtBuildConfig>debug</QtBuildConfig>
-    <QtDeployDir>@(_-->'%(OutDir)hipCAS-GUI')</QtDeployDir>
-    <QtDeployDebugRelease>debug</QtDeployDebugRelease>
-    <QtDeploy>true</QtDeploy>
-    <QtDeployCopyFiles>true</QtDeployCopyFiles>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'" Label="QtSettings">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="QtSettings">
     <QtInstall>6.12.0_msvc2022_64</QtInstall>
     <QtModules>core;gui;widgets</QtModules>
     <QtBuildConfig>release</QtBuildConfig>
-    <QtDeploy>true</QtDeploy>
-    <QtDeployDir>@(_-->'%(OutDir)hipCAS-GUI')</QtDeployDir>
-    <QtDeployDebugRelease>release</QtDeployDebugRelease>
-    <QtDeployCopyFiles>true</QtDeployCopyFiles>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'" Label="QtSettings">
-    <QtInstall>6.12.0_msvc2022_64</QtInstall>
-    <QtModules>core;gui;widgets</QtModules>
-    <QtBuildConfig>release</QtBuildConfig>
-    <QtDeploy>true</QtDeploy>
-    <QtDeployDir>@(_-->'%(OutDir)hipCAS-GUI')</QtDeployDir>
-    <QtDeployDebugRelease>release</QtDeployDebugRelease>
-    <QtDeployCopyFiles>true</QtDeployCopyFiles>
   </PropertyGroup>
   <Target Name="QtMsBuildNotFound" BeforeTargets="CustomBuild;ClCompile" Condition="!Exists('$(QtMsBuild)\qt.targets') or !Exists('$(QtMsBuild)\qt.props')">
     <Message Importance="High" Text="QtMsBuild: could not locate qt.targets, qt.props; project may not build correctly." />
   </Target>
   <ImportGroup Label="ExtensionSettings" />
   <ImportGroup Label="Shared" />
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'" Label="PropertySheets">
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
     <Import Project="$(QtMsBuild)\Qt.props" />
   </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-    <Import Project="$(QtMsBuild)\Qt.props" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'" Label="PropertySheets">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-    <Import Project="$(QtMsBuild)\Qt.props" />
-  </ImportGroup>
-  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'" Label="PropertySheets">
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
     <Import Project="$(QtMsBuild)\Qt.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'">
-    <LocalDebuggerEnvironment>$(LocalDebuggerEnvironment.Replace('%PATH%', '$(HIP_PATH)bin;%PATH%'))</LocalDebuggerEnvironment>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <OutDir>$(SolutionDir)$(Platform)\Debug\</OutDir>
+    <IntDir>$(Platform)\$(Configuration)\</IntDir>
+    <HipCasCrtSubDir>debug_nonredist\x64\Microsoft.VC$(PlatformToolsetVersion).DebugCRT</HipCasCrtSubDir>
+    <LocalDebuggerEnvironment Condition="'$(HIP_PATH)'!=''">$(LocalDebuggerEnvironment.Replace('%PATH%', '$(HIP_PATH)bin;%PATH%'))</LocalDebuggerEnvironment>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'">
-    <LocalDebuggerEnvironment>$(LocalDebuggerEnvironment.Replace('%PATH%', '$(HIP_PATH)bin;%PATH%'))</LocalDebuggerEnvironment>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <OutDir>$(SolutionDir)$(Platform)\Release\</OutDir>
+    <IntDir>$(Platform)\$(Configuration)\</IntDir>
+    <HipCasCrtSubDir>x64\Microsoft.VC$(PlatformToolsetVersion).CRT</HipCasCrtSubDir>
+    <LocalDebuggerEnvironment Condition="'$(HIP_PATH)'!=''">$(LocalDebuggerEnvironment.Replace('%PATH%', '$(HIP_PATH)bin;%PATH%'))</LocalDebuggerEnvironment>
   </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'">
+  <!-- All configurations -->
+  <ItemDefinitionGroup>
     <ClCompile>
-      <LanguageStandard>stdcpp20</LanguageStandard>
-    </ClCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'">
-    <ClCompile>
-      <LanguageStandard>stdcpp20</LanguageStandard>
-    </ClCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'">
-    <ClCompile>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
       <AdditionalOptions>/Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(SolutionDir)hipCAS-Lib/include</AdditionalIncludeDirectories>
-    </ClCompile>
-    <PostBuildEvent>
-      <Command>xcopy "$(OutDir)hipCAS-Lib.dll" "$(OutDir)hipCAS-GUI\" /y /D</Command>
-    </PostBuildEvent>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'">
-    <ClCompile>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-      <AdditionalOptions>/Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(SolutionDir)hipCAS-Lib/include</AdditionalIncludeDirectories>
-    </ClCompile>
-    <PostBuildEvent>
-      <Command>xcopy "$(OutDir)hipCAS-Lib.dll" "$(OutDir)hipCAS-GUI\" /y /D
-xcopy "$(HIP_PATH)bin\amdhip64_7.dll" "$(OutDir)hipCAS-GUI\" /y /D
-xcopy "$(HIP_PATH)bin\amd_comgr_3.dll" "$(OutDir)hipCAS-GUI\" /y /D</Command>
-    </PostBuildEvent>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'">
-    <ClCompile>
-      <LanguageStandard>stdcpp20</LanguageStandard>
-    </ClCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'">
-    <ClCompile>
-      <LanguageStandard>stdcpp20</LanguageStandard>
-    </ClCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'">
-    <ClCompile>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-      <AdditionalOptions>/Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(SolutionDir)hipCAS-Lib/include</AdditionalIncludeDirectories>
-    </ClCompile>
-    <PostBuildEvent>
-      <Command>xcopy "$(OutDir)hipCAS-Lib.dll" "$(OutDir)hipCAS-GUI\" /y /D</Command>
-    </PostBuildEvent>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'">
-    <ClCompile>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-      <AdditionalOptions>/Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(SolutionDir)hipCAS-Lib/include</AdditionalIncludeDirectories>
-    </ClCompile>
-    <PostBuildEvent>
-      <Command>xcopy "$(OutDir)hipCAS-Lib.dll" "$(OutDir)hipCAS-GUI\" /y /D
-xcopy "$(HIP_PATH)bin\amdhip64_7.dll" "$(OutDir)hipCAS-GUI\" /y /D
-xcopy "$(HIP_PATH)bin\amd_comgr_3.dll" "$(OutDir)hipCAS-GUI\" /y /D</Command>
-    </PostBuildEvent>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Debug|x64'" Label="Configuration">
-    <ClCompile>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <WarningLevel>Level3</WarningLevel>
-      <SDLCheck>true</SDLCheck>
-      <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>$(SolutionDir)hipCAS-Lib/include;$(ProjectDir)libs/libjpeg-turbo/include;$(ProjectDir)libs/libpng/include;$(ProjectDir)libs/zlib-ng/include</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>CAS_DYNAMIC_LOAD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>$(ProjectDir)libs/libjpeg-turbo/lib;$(ProjectDir)libs/libpng/lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>jpeg.lib;libpng16.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Debug|x64'" Label="Configuration">
-    <ClCompile>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <WarningLevel>Level3</WarningLevel>
-      <SDLCheck>true</SDLCheck>
-      <ConformanceMode>true</ConformanceMode>
-    </ClCompile>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <Link>
-      <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CUDA_Release|x64'" Label="Configuration">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
     <ClCompile>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <WarningLevel>Level3</WarningLevel>
-      <SDLCheck>true</SDLCheck>
-      <ConformanceMode>true</ConformanceMode>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
     </ClCompile>
     <Link>
-      <SubSystem>Windows</SubSystem>
-      <GenerateDebugInformation>false</GenerateDebugInformation>
-      <EnableCOMDATFolding>true</EnableCOMDATFolding>
-      <OptimizeReferences>true</OptimizeReferences>
-    </Link>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='AMD_Release|x64'" Label="Configuration">
-    <ClCompile>
-      <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <WarningLevel>Level3</WarningLevel>
-      <SDLCheck>true</SDLCheck>
-      <ConformanceMode>true</ConformanceMode>
-      <FunctionLevelLinking>true</FunctionLevelLinking>
-      <IntrinsicFunctions>true</IntrinsicFunctions>
-    </ClCompile>
-    <Link>
-      <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="BackendManager.cpp" />
+    <ClCompile Include="BatchDialog.cpp" />
+    <ClCompile Include="BatchRunner.cpp" />
+    <ClCompile Include="FilterControls.cpp" />
+    <ClCompile Include="GpuContextPool.cpp" />
+    <ClCompile Include="ImageCompareView.cpp" />
+    <ClCompile Include="ImageDecoder.cpp" />
+    <ClCompile Include="ImageEncoder.cpp" />
+    <ClCompile Include="ImageProcessing.cpp" />
     <ClCompile Include="mainwindow.cpp" />
-    <ClCompile Include="ZoomableLabel.cpp" />
+    <ClCompile Include="OutputQualityControl.cpp" />
+    <ClCompile Include="TitleBarTheme.cpp" />
     <QtRcc Include="Resources.qrc" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <QtMoc Include="BatchDialog.h" />
+    <QtMoc Include="BatchRunner.h" />
+    <QtMoc Include="FilterControls.h" />
+    <QtMoc Include="ImageCompareView.h" />
     <QtMoc Include="mainwindow.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="widget_utils.hpp" />
-    <ClInclude Include="ZoomableLabel.h" />
+    <ClInclude Include="BackendManager.h" />
+    <ClInclude Include="GpuContextPool.h" />
+    <ClInclude Include="ImageDecoder.h" />
+    <ClInclude Include="ImageEncoder.h" />
+    <ClInclude Include="ImageProcessing.h" />
+    <ClInclude Include="OutputQualityControl.h" />
+    <ClInclude Include="TitleBarTheme.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="resources.rc" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\hipCAS-Lib\hipCAS-Lib.vcxproj">
-      <Project>{22c54f1a-159d-4934-8b7f-f84189e38b63}</Project>
+    <ProjectReference Include="..\hipCAS-Lib\hipCAS-AMD.vcxproj">
+      <Project>{0DA55164-81A4-4906-9CF2-ADFCC91A25C0}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="..\hipCAS-Lib\hipCAS-CUDA.vcxproj">
+      <Project>{7208B304-6FD1-4CEC-9C43-59D92D44B9BF}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">
     <Import Project="$(QtMsBuild)\qt.targets" />
   </ImportGroup>
+  <!-- libjpeg-turbo, libpng + zlib-ng, and MSVC CRT runtime DLLs -->
+  <Target Name="HipCasDeployImageLibs" AfterTargets="Build">
+    <ItemGroup>
+      <ImageLibDll Include="libs\*\lib\*.dll" />
+      <MsvcCrtDll Include="$(VCInstallDir)Redist\MSVC\$(VCToolsRedistVersion)\$(HipCasCrtSubDir)\*.dll" Condition="Exists('$(VCInstallDir)Redist\MSVC\$(VCToolsRedistVersion)\$(HipCasCrtSubDir)')" />
+      <MsvcCrtDll Include="$(UniversalCRTSdkDir)bin\$(TargetPlatformVersion)\x64\ucrt\ucrtbased.dll" Condition="'$(Configuration)'=='Debug' and Exists('$(UniversalCRTSdkDir)bin\$(TargetPlatformVersion)\x64\ucrt\ucrtbased.dll')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ImageLibDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ImageLibDll);@(MsvcCrtDll)" DestinationFolder="$(OutDir)hipCAS-GUI" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="HipCasDeployLicenses" AfterTargets="Build">
+    <ItemGroup>
+      <HipCasLicenseFile Include="$(SolutionDir)LICENSES\*" />
+    </ItemGroup>
+    <MakeDir Directories="$(OutDir)hipCAS-GUI\licenses" />
+    <Copy SourceFiles="$(SolutionDir)LICENSE" DestinationFolder="$(OutDir)hipCAS-GUI" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(HipCasLicenseFile)" DestinationFolder="$(OutDir)hipCAS-GUI\licenses" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="HipCasForgetQtDeploy" AfterTargets="Clean">
+    <Delete Files="$(IntDir)windeployqt.stamp" />
+  </Target>
+  <Target Name="HipCasForgetMissingQtDeploy" BeforeTargets="HipCasDeployQt" Condition="!Exists('$(OutDir)hipCAS-GUI\Qt6Core.dll') AND !Exists('$(OutDir)hipCAS-GUI\Qt6Cored.dll')">
+    <Delete Files="$(IntDir)windeployqt.stamp" />
+  </Target>
+  <Target Name="HipCasDeployQt" AfterTargets="Build" Inputs="$(MSBuildProjectFullPath);$(TargetPath)" Outputs="$(IntDir)windeployqt.stamp">
+    <MakeDir Directories="$(OutDir)hipCAS-GUI" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(OutDir)hipCAS-GUI" SkipUnchangedFiles="true" />
+    <Exec Command="&quot;$(QtToolsPath)\windeployqt.exe&quot; --$(QtBuildConfig) --dir &quot;$(OutDir)hipCAS-GUI&quot; --no-compiler-runtime --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw --no-translations --skip-plugin-types generic,networkinformation,tls --no-network &quot;$(OutDir)hipCAS-GUI\$(TargetFileName)&quot;" />
+    <Touch Files="$(IntDir)windeployqt.stamp" AlwaysCreate="true" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
-</Project>
+</Project>

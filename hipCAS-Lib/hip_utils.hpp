@@ -1,14 +1,11 @@
 #pragma once
 #include <hip/hip_runtime.h>
-#include <utility>
+#include <cstddef>
 
-// Helper functions related to HIP
 namespace hip_utils {
-dim3 gridSizeCalculate(const dim3 blockSize, const int rows, const int cols);
-hipArray_t hipMallocArray(const std::size_t cols, const std::size_t rows);
-hipResourceDesc createResourceDescriptor(const hipArray_t hipArray);
-hipTextureDesc createTextureDescriptor();
-hipTextureObject_t createTextureObject(const hipResourceDesc& pResDesc, const hipTextureDesc& pTexDesc);
-std::pair<hipTextureObject_t, hipArray_t> createTextureData(const unsigned int rows, const unsigned int cols);
-void copyDataToHipArray(const unsigned char* data, const unsigned int rows, const unsigned int cols, hipArray_t hipArray);
+dim3 gridSizeCalculate(dim3 blockSize, unsigned int rows, unsigned int cols);
+hipError_t createTextureData(unsigned int rows, unsigned int cols, hipTextureObject_t& outTexObj, hipArray_t& outArray);
+hipError_t copyDataToHipArrayAsync(const unsigned char* data, unsigned int rows, unsigned int cols, hipArray_t hipArray, hipStream_t stream);
+void writeError(char* errBuf, size_t errBufSize, const char* msg);
+void writeHipError(char* errBuf, size_t errBufSize, const char* context, hipError_t err);
 } // namespace hip_utils

@@ -1,230 +1,383 @@
-#include "CASLibWrapper.h"
 #include "mainwindow.h"
-#include "widget_utils.hpp"
-#include <functional>
+#include "BatchDialog.h"
+#include <QAbstractSpinBox>
 #include <QApplication>
+#include <QCoreApplication>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QFileDialog>
-#include <QGuiApplication>
+#include <QFileInfo>
 #include <QHBoxLayout>
-#include <QImage>
-#include <QImageReader>
-#include <QLabel>
-#include <QMainWindow>
+#include <QKeyEvent>
+#include <QKeySequence>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
-#include <QPixmap>
-#include <QScreen>
-#include <QScrollArea>
-#include <QScrollBar>
-#include <QSlider>
-#include <QString>
-#include <QtGlobal>
-#include <QTimer>
-#include <QtMinMax>
+#include <QMimeData>
+#include <QSignalBlocker>
+#include <QStatusBar>
+#include <QUrl>
 #include <QVBoxLayout>
-#include <QWheelEvent>
-#include <QWidget>
-#include <type_traits>
+#include <QWidgetAction>
+#include <cmath>
+#include <utility>
 
-inline static float clampSlider(const int sliderValue, const float maxLimit) { return qBound(0.0f, static_cast<float>(sliderValue) / 100.0f, maxLimit); }
+MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), m_throttleTimer(new QTimer(this)) {
+    setWindowTitle("hipCAS - AMD FSR");
+    setAcceptDrops(true);
 
-MainWindow::MainWindow(QWidget* parent)
-    : QMainWindow(parent), sharpenStrength(new QSlider(Qt::Horizontal)), contrastAdaption(new QSlider(Qt::Horizontal)), imageView(new ZoomableLabel), scrollArea(new QScrollArea),
-      sharpenStrengthLabel(new QLabel("Sharpen Strength")), contrastAdaptionLabel(new QLabel("Contrast Adaption")), casObj(CAS_initialize()),
-      // 80% of the screen size
-      targetImageSize(QGuiApplication::primaryScreen()->availableGeometry().size() * 0.8), throttleTimer(new QTimer(this)) {
-    // check if DLL is loaded correctly
-    if (!casObj) {
-        QMessageBox::critical(this, "Error", "Failed to initialize CAS DLL library.");
+    m_throttleTimer->setSingleShot(true);
+    connect(m_throttleTimer, &QTimer::timeout, this, &MainWindow::performProcessing);
+
+    m_backendManager.loadBackends(QCoreApplication::applicationDirPath());
+    if (m_backendManager.devices().empty()) {
+        QString msg = "No compatible GPU backend plugins (hipCAS-CUDA.dll / hipCAS-AMD.dll) or GPUs were found.";
+        if (!m_backendManager.loadWarnings().isEmpty())
+            msg += "\n\n" + m_backendManager.loadWarnings().join("\n");
+        QMessageBox::critical(this, "Initialization Error", msg);
         QTimer::singleShot(0, qApp, &QCoreApplication::quit);
         return;
     }
-    // setup sharpening timer
-    throttleTimer->setSingleShot(true); // run once, then stop until triggered again
-    connect(throttleTimer, &QTimer::timeout, this, &MainWindow::performSharpening);
 
-    // setup sliders
-    setupSlider(sharpenStrength, sharpenStrengthLabel, 0, 1000);
-    setupSlider(contrastAdaption, contrastAdaptionLabel, 100, 100);
-    // setup file menu
     setupMenu();
-    // setup main image view
-    setupImageView();
-    // setup main widget
-    setupMainWidget();
+    setupControls();
+
+    onGpuChanged(0);
+    setControlsEnabled(false);
+    updateStatusBar();
+    if (!m_backendManager.loadWarnings().isEmpty())
+        statusBar()->showMessage(m_backendManager.loadWarnings().join("  "), 15000);
+
+    qApp->installEventFilter(this);
 }
 
-// destroy DLL's memory
-MainWindow::~MainWindow() { CAS_destroy(casObj); }
-
-// setup CAS parameter sliders
-void MainWindow::setupSlider(QSlider* slider, QLabel* label, const int value, const int maxValue) const {
-    // Setup slider properties (QSlider and correspinding QLabel)
-    slider->setRange(0, maxValue);
-    slider->setValue(value);
-    label->setFixedWidth(130);
-    WidgetUtils::setVisibility(false, slider, label);
-    connect(slider, &QSlider::valueChanged, this, &MainWindow::sliderValueChanged);
+MainWindow::~MainWindow() {
+    qApp->removeEventFilter(this);
+    m_ctx.reset();
 }
 
-// setup menus
 void MainWindow::setupMenu() {
-    // file Menu
-    QMenu* fileMenu = menuBar()->addMenu("File");
-    openImageAction = fileMenu->addAction("Open Image");
-    saveImageAction = fileMenu->addAction("Save Image");
-    saveImageAction->setEnabled(false);
-    connect(fileMenu->addAction("Exit"), &QAction::triggered, this, &QApplication::quit);
-    connect(openImageAction, &QAction::triggered, this, &MainWindow::openImage);
-    connect(saveImageAction, &QAction::triggered, this, &MainWindow::saveImage);
+    QMenu* fileMenu = menuBar()->addMenu("&File");
+    QAction* openAction = fileMenu->addAction("&Open Image...", this, &MainWindow::openImageDialog);
+    openAction->setShortcut(QKeySequence::Open);
 
-    // view menu
-    QMenu* viewMenu = menuBar()->addMenu("View");
-    connect(viewMenu->addAction("Zoom In"), &QAction::triggered, this, std::bind(&MainWindow::sendZoomEvent, this, 120));
-    connect(viewMenu->addAction("Zoom Out"), &QAction::triggered, this, std::bind(&MainWindow::sendZoomEvent, this, -120));
+    m_saveAction = fileMenu->addAction("&Save Image...", this, &MainWindow::saveImage);
+    m_saveAction->setShortcut(QKeySequence::Save);
+    m_saveAction->setEnabled(false);
 
-    // help menu
-    QMenu* helpMenu = menuBar()->addMenu("Help");
-    QAction* aboutQtAction = helpMenu->addAction("About Qt");
-    connect(aboutQtAction, &QAction::triggered, this, &QApplication::aboutQt);
+    QMenu* qualityMenu = fileMenu->addMenu("JPEG/WebP &Quality");
+    m_outputQuality = new OutputQualityControl(qualityMenu);
+    m_outputQuality->layout()->setContentsMargins(12, 6, 12, 6);
+    auto* qualityAction = new QWidgetAction(qualityMenu);
+    qualityAction->setDefaultWidget(m_outputQuality);
+    qualityMenu->addAction(qualityAction);
+
+    QAction* batchAction = fileMenu->addAction("&Batch Process Folder...", this, &MainWindow::openBatchDialog);
+    batchAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
+
+    fileMenu->addSeparator();
+    QAction* exitAction = fileMenu->addAction("E&xit", qApp, &QApplication::quit);
+    exitAction->setShortcut(QKeySequence::Quit);
+
+    QMenu* viewMenu = menuBar()->addMenu("&View");
+    QAction* zoomInAction = viewMenu->addAction("Zoom &In", this, [this]() { m_imageView->zoomStep(1.2); });
+    zoomInAction->setShortcut(QKeySequence::ZoomIn);
+
+    QAction* zoomOutAction = viewMenu->addAction("Zoom &Out", this, [this]() { m_imageView->zoomStep(1.0 / 1.2); });
+    zoomOutAction->setShortcut(QKeySequence::ZoomOut);
+
+    QAction* fitAction = viewMenu->addAction("&Fit to Window", this, [this]() { m_imageView->fitToWindow(); });
+    fitAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_0));
+
+    QAction* actualAction = viewMenu->addAction("&Actual Size (1:1)", this, [this]() { m_imageView->zoomOriginal1to1(); });
+    actualAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_1));
+
+    viewMenu->addSeparator();
+    m_splitAction = viewMenu->addAction("&Split Compare");
+    m_splitAction->setCheckable(true);
+    m_splitAction->setChecked(true);
+    connect(m_splitAction, &QAction::toggled, this, &MainWindow::onSplitToggled);
+
+    QMenu* helpMenu = menuBar()->addMenu("&Help");
+    helpMenu->addAction("About &Qt", qApp, &QApplication::aboutQt);
 }
 
-// setup Main image view
-void MainWindow::setupImageView() {
-    imageView->setAlignment(Qt::AlignCenter);
-    imageView->setVisible(false);
+void MainWindow::setupControls() {
+    auto* central = new QWidget(this);
+    auto* rootLayout = new QVBoxLayout(central);
+    rootLayout->setContentsMargins(8, 6, 8, 6);
+    rootLayout->setSpacing(6);
+
+    auto* row1 = new QHBoxLayout();
+    row1->setSpacing(10);
+
+    row1->addWidget(new QLabel("GPU:", central));
+    m_gpuCombo = new QComboBox(central);
+    m_gpuCombo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    m_gpuCombo->setMinimumWidth(310);
+    for (const auto& dev : m_backendManager.devices())
+        m_gpuCombo->addItem(dev.displayLabel);
+    row1->addWidget(m_gpuCombo);
+
+    auto* row2 = new QHBoxLayout();
+    row2->setSpacing(8);
+
+    m_filterControls = new FilterControls(row1, row2, FilterSettings{}, central);
+    row1->addStretch(1);
+    rootLayout->addLayout(row1);
+
+    m_resetBtn = new QPushButton("Reset", central);
+    m_resetBtn->setToolTip("Reset sharpness to 0.50, radius to 1 px, upscale to 1.0x");
+    row2->addWidget(m_resetBtn);
+
+    row2->addSpacing(8);
+
+    m_splitBtn = new QPushButton("Split Compare", central);
+    m_splitBtn->setCheckable(true);
+    m_splitBtn->setChecked(true);
+    m_splitBtn->setToolTip("Drag the orange divider to compare Original vs AMD FSR (or hold Space to view Original)");
+    row2->addWidget(m_splitBtn);
+
+    m_fitBtn = new QPushButton("Fit", central);
+    m_fitBtn->setToolTip("Fit image to window (Ctrl+0)");
+    row2->addWidget(m_fitBtn);
+
+    m_actualBtn = new QPushButton("1:1", central);
+    m_actualBtn->setToolTip("Zoom to native 100% pixels (Ctrl+1)");
+    row2->addWidget(m_actualBtn);
+
+    m_batchBtn = new QPushButton("Batch...", central);
+    m_batchBtn->setToolTip("Batch process a folder asynchronously across multiple GPU streams (Ctrl+B)");
+    row2->addWidget(m_batchBtn);
+
+    rootLayout->addLayout(row2);
+
+    m_imageView = new ImageCompareView(central);
+    rootLayout->addWidget(m_imageView, 1);
+
+    setCentralWidget(central);
+
+    m_statusLabel = new QLabel(this);
+    statusBar()->addPermanentWidget(m_statusLabel, 1);
+
+    connect(m_gpuCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &MainWindow::onGpuChanged);
+    connect(m_filterControls, &FilterControls::changed, this, &MainWindow::scheduleProcessing);
+    connect(m_resetBtn, &QPushButton::clicked, this, &MainWindow::onReset);
+    connect(m_splitBtn, &QPushButton::toggled, this, &MainWindow::onSplitToggled);
+    connect(m_fitBtn, &QPushButton::clicked, this, [this]() { m_imageView->fitToWindow(); });
+    connect(m_actualBtn, &QPushButton::clicked, this, [this]() { m_imageView->zoomOriginal1to1(); });
+    connect(m_batchBtn, &QPushButton::clicked, this, &MainWindow::openBatchDialog);
+    connect(m_imageView, &ImageCompareView::zoomChanged, this, &MainWindow::onZoomChanged);
 }
 
-// main Widget initialize
-void MainWindow::setupMainWidget() {
-    // main Layout
-    QVBoxLayout* mainLayout = new QVBoxLayout;
-    addSliderLayout(mainLayout, sharpenStrength, sharpenStrengthLabel);
-    addSliderLayout(mainLayout, contrastAdaption, contrastAdaptionLabel);
-
-    // create Scroll Area
-    scrollArea->setAlignment(Qt::AlignCenter);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setWidget(imageView);
-
-    mainLayout->addWidget(scrollArea);
-    // central Widget
-    QWidget* centralWidget = new QWidget;
-    centralWidget->setLayout(mainLayout);
-    setCentralWidget(centralWidget);
+void MainWindow::setControlsEnabled(const bool enabled) {
+    m_saveAction->setEnabled(enabled);
+    m_filterControls->setEnabled(enabled);
+    m_resetBtn->setEnabled(enabled);
+    m_splitBtn->setEnabled(enabled);
+    m_fitBtn->setEnabled(enabled);
+    m_actualBtn->setEnabled(enabled);
 }
 
-// add a Slider Horizontal layout (Slider and Label) into a Vertical layout
-void MainWindow::addSliderLayout(QVBoxLayout* mainLayout, QSlider* slider, QLabel* label) {
-    QHBoxLayout* sliderLayout = new QHBoxLayout;
-    sliderLayout->addWidget(label);
-    sliderLayout->addWidget(slider);
-    mainLayout->addLayout(sliderLayout);
+void MainWindow::openImageDialog() {
+    const QString fileName = QFileDialog::getOpenFileName(this, "Open Image", QString(), m_imageFilter);
+    if (!fileName.isEmpty())
+        openImageFromPath(fileName);
 }
 
-// updates the Image label to show the passed-in QImage
-void MainWindow::updateImageView(const QImage& image, const bool resetScale) {
-    QPixmap pixmap = QPixmap::fromImage(image);
-    WidgetUtils::scalePixmap(pixmap, targetImageSize);
-    resetScale ? imageView->setImage(pixmap) : imageView->updateImage(pixmap);
-    scrollArea->setMinimumSize(pixmap.size() * 1.07);
-}
-
-// main CAS sharpening method, calls the DLL and updates the display to show the new image
-void MainWindow::performSharpening() {
-    // apply CAS from DLL and update UI
-    const int sharpenedImageChannels = userImageHasAlpha ? 4 : 3;
-    const auto sharpenedImageFormat = userImageHasAlpha ? QImage::Format_RGBA8888 : QImage::Format_RGB888;
-    const uchar* casData = CAS_sharpenImage(casObj, 1, clampSlider(sharpenStrength->value(), 10.0f), clampSlider(contrastAdaption->value(), 1.0f));
-    // check if CAS returned valid data
-    if (!casData) {
-        QMessageBox::critical(this, "Error", "CAS failed to process the image.");
+void MainWindow::openImageFromPath(const QString& fileName) {
+    QString err;
+    LoadedImage loaded = ImageProcessing::load(fileName, err);
+    if (loaded.image.isNull()) {
+        QMessageBox::critical(this, "Open Image", QString("Failed to open image:\n%1\n\n").arg(fileName) + err);
         return;
     }
-    sharpenedImage = QImage(casData, userImage.width(), userImage.height(), userImage.width() * sharpenedImageChannels, sharpenedImageFormat);
-    updateImageView(sharpenedImage, false);
-}
 
-// open an image and display it to the user. Reinitialize CAS with the new dimensions
-void MainWindow::openImage() {
-    const QString fileName = QFileDialog::getOpenFileName(this, "Open Image", "", imageDialogFilterText);
-    if (fileName.isEmpty())
-        return;
-    QImageReader reader(fileName);
-    reader.setAutoTransform(true);
-    QImage readerImage = reader.read();
-    if (readerImage.isNull()) {
-        QMessageBox::critical(this, "Open Image", "Failed to open the image.");
-        return;
+    // swap m_input only after processing succeeds to keep split view in sync
+    const FilterSettings settings = m_filterControls->settings();
+    QImage processed = loaded.image;
+    float gpuTimeMs = 0.0f;
+    m_inputUploaded = false;
+    if (settings.changesImage(loaded.image.size())) {
+        processed = ImageProcessing::applyFilter(m_ctx, loaded.image, true, settings, gpuTimeMs, err);
+        if (processed.isNull()) {
+            QMessageBox::critical(this, "Processing Error", err);
+            return;
+        }
+        m_inputUploaded = true;
     }
-
-    userImage = std::move(readerImage);
-    sharpenedImage = QImage(userImage);
-
-    // convert to RGBA interleaved format
-    userImageHasAlpha = userImage.hasAlphaChannel();
-    userImage = userImage.convertToFormat(QImage::Format_RGBA8888);
-    // suppply image to re-initialize internal CAS memory
-    CAS_supplyImage(casObj, userImage.constBits(), userImageHasAlpha, userImage.height(), userImage.width());
-
-    // only scale down if the image is larger than the target size
-    updateImageView(userImage, true);
-    WidgetUtils::setVisibility(true, imageView, sharpenStrength, contrastAdaption, sharpenStrengthLabel, contrastAdaptionLabel);
-    saveImageAction->setEnabled(true);
-
-    // resize the window to fit the image and sliders
-    adjustSize();
-
-    // reset sliders
-    sharpenStrength->setValue(0);
-    contrastAdaption->setValue(100);
+    m_throttleTimer->stop();
+    m_input = std::move(loaded);
+    m_imageView->setOriginalImage(m_input.image);
+    showProcessedImage(processed, gpuTimeMs);
+    setControlsEnabled(true);
 }
 
-// attempt to save the sharpened image
 void MainWindow::saveImage() {
-    const QString fileName = QFileDialog::getSaveFileName(this, "Save Image", QString(), imageDialogFilterText);
+    if (m_throttleTimer->isActive()) { // flush pending slider update
+        m_throttleTimer->stop();
+        performProcessing();
+    }
+    if (m_processedImage.isNull())
+        return;
+
+    const QString fileName = QFileDialog::getSaveFileName(this, "Save Image", QString(), m_imageFilter);
     if (fileName.isEmpty())
         return;
 
-    if (!sharpenedImage.save(fileName))
-        QMessageBox::critical(this, "Save Image", "Failed to save the image.");
+    QString err;
+    if (!ImageProcessing::save(m_processedImage, m_input.hasAlpha, fileName, m_outputQuality->value(), err))
+        QMessageBox::critical(this, "Save Image", "Failed to save the image:\n" + err);
     else
-        QMessageBox::information(this, "Save Image", "Image saved successfully.");
+        statusBar()->showMessage(QString("Saved %1").arg(QFileInfo(fileName).fileName()), 3000);
 }
 
-// event handler when a slider is changed, checks if the timer is active, skip redundant (too fast) HIP calls, else, it restarts the timer
-void MainWindow::sliderValueChanged() {
-    if (throttleTimer->isActive())
+void MainWindow::openBatchDialog() {
+    if (m_currentGpuIndex < 0 || m_currentGpuIndex >= static_cast<int>(m_backendManager.devices().size()))
         return;
-    throttleTimer->start(50);
+
+    BatchDialog dlg(m_backendManager, m_currentGpuIndex, m_filterControls->settings(), this);
+    dlg.exec();
+    m_outputQuality->reload();
 }
 
-void MainWindow::sendZoomEvent(const int delta) {
-    QWheelEvent event(QPoint(0, 0), QPoint(0, 0), QPoint(0, delta), QPoint(0, delta), Qt::NoButton, Qt::ControlModifier, Qt::ScrollBegin, false, Qt::MouseEventNotSynthesized);
-    QApplication::sendEvent(imageView, &event);
-}
+void MainWindow::onGpuChanged(const int index) {
+    if (index < 0 || index >= static_cast<int>(m_backendManager.devices().size()))
+        return;
+    if (index == m_currentGpuIndex && m_ctx.isValid())
+        return;
 
-// change the cursor to hand when the user holds the left click button
-void MainWindow::mousePressEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton) {
-        lastMousePos = event->pos();
-        setCursor(Qt::ClosedHandCursor);
+    // switch m_ctx only after new GPU processes current image
+    const GpuTarget& target = m_backendManager.devices()[static_cast<size_t>(index)];
+    const FilterSettings settings = m_filterControls->settings();
+    const bool process = !m_input.image.isNull() && settings.changesImage(m_input.image.size());
+    ScopedCasContext newCtx;
+    QImage processed = m_input.image;
+    float gpuTimeMs = 0.0f;
+    QString err;
+    bool ok = newCtx.initializeFor(m_backendManager, target, &err);
+    if (ok && process) {
+        processed = ImageProcessing::applyFilter(newCtx, m_input.image, true, settings, gpuTimeMs, err);
+        ok = !processed.isNull();
+    }
+    if (!ok) {
+        QMessageBox::critical(this, "GPU Switch Failed", QString("Could not use %1:\n%2").arg(target.displayLabel, err));
+        const QSignalBlocker blocker(m_gpuCombo);
+        m_gpuCombo->setCurrentIndex(m_currentGpuIndex);
+        return;
+    }
+
+    m_ctx = std::move(newCtx);
+    m_currentGpuIndex = index;
+    m_inputUploaded = process;
+    if (m_input.image.isNull()) {
+        updateStatusBar();
+    } else {
+        m_throttleTimer->stop();
+        showProcessedImage(processed, gpuTimeMs);
     }
 }
 
-// pan the image based on the mouse movement
-void MainWindow::mouseMoveEvent(QMouseEvent* event) {
-    if (event->buttons() & Qt::LeftButton) {
-        QPoint delta = event->pos() - lastMousePos;
-        lastMousePos = event->pos();
-        scrollArea->horizontalScrollBar()->setValue(scrollArea->horizontalScrollBar()->value() - delta.x());
-        scrollArea->verticalScrollBar()->setValue(scrollArea->verticalScrollBar()->value() - delta.y());
+void MainWindow::onReset() {
+    m_filterControls->setSettings(FilterSettings{});
+    performProcessing();
+}
+
+void MainWindow::onSplitToggled(const bool checked) {
+    {
+        const QSignalBlocker b1(m_splitBtn);
+        const QSignalBlocker b2(m_splitAction);
+        m_splitBtn->setChecked(checked);
+        m_splitAction->setChecked(checked);
+    }
+    m_imageView->setSplitEnabled(checked);
+}
+
+void MainWindow::onZoomChanged(double /*zoom*/) { updateStatusBar(); }
+
+void MainWindow::scheduleProcessing() {
+    // avoid restarting timer to keep preview updating while dragging slider
+    if (!m_input.image.isNull() && !m_throttleTimer->isActive())
+        m_throttleTimer->start(25);
+}
+
+void MainWindow::performProcessing() {
+    if (m_input.image.isNull())
+        return;
+
+    const FilterSettings settings = m_filterControls->settings();
+    if (!settings.changesImage(m_input.image.size())) {
+        showProcessedImage(m_input.image, 0.0f);
+        return;
+    }
+    QString err;
+    float gpuTimeMs = 0.0f;
+    const QImage processed = ImageProcessing::applyFilter(m_ctx, m_input.image, !m_inputUploaded, settings, gpuTimeMs, err);
+    m_inputUploaded = !processed.isNull();
+    showProcessedImage(processed, gpuTimeMs);
+    if (processed.isNull())
+        QMessageBox::critical(this, "Processing Error", err);
+}
+
+// null image indicates failed run, disables save and shows original
+void MainWindow::showProcessedImage(const QImage& image, const float gpuTimeMs) {
+    m_processedImage = image;
+    m_lastGpuTimeMs = gpuTimeMs;
+    m_imageView->setProcessedImage(m_processedImage);
+    m_saveAction->setEnabled(!m_processedImage.isNull());
+    updateStatusBar();
+}
+
+void MainWindow::updateStatusBar() {
+    const QString gpuText = m_ctx.isValid() ? m_ctx.target().displayLabel : QStringLiteral("None");
+    if (m_input.image.isNull()) {
+        m_statusLabel->setText(QString("Ready  |  GPU: %1").arg(gpuText));
+        return;
+    }
+    const QSize outSz = m_processedImage.isNull() ? m_input.image.size() : m_processedImage.size();
+    const int zoomPct = static_cast<int>(std::lround(m_imageView->zoomFactor() * 100.0));
+    m_statusLabel->setText(QString("Input: %1x%2 (%3)  |  Output: %4x%5  |  GPU: %6  |  Kernel: %7 ms  |  Zoom: %8%")
+            .arg(m_input.image.width())
+            .arg(m_input.image.height())
+            .arg(m_input.colorSpaceText)
+            .arg(outSz.width())
+            .arg(outSz.height())
+            .arg(gpuText)
+            .arg(m_lastGpuTimeMs, 0, 'f', 3)
+            .arg(zoomPct));
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
+    if (event->mimeData()->hasUrls()) {
+        const auto urls = event->mimeData()->urls();
+        if (!urls.isEmpty() && urls.first().isLocalFile())
+            event->acceptProposedAction();
     }
 }
 
-// revert the cursor icon from hand to the original cursor when the user releases the left click
-void MainWindow::mouseReleaseEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton)
-        setCursor(Qt::ArrowCursor);
+void MainWindow::dropEvent(QDropEvent* event) {
+    const auto urls = event->mimeData()->urls();
+    if (!urls.isEmpty() && urls.first().isLocalFile()) {
+        openImageFromPath(urls.first().toLocalFile());
+        event->acceptProposedAction();
+    }
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if ((event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) && !m_input.image.isNull()) {
+        auto* keyEv = static_cast<QKeyEvent*>(event);
+        if (keyEv->key() == Qt::Key_Space && !keyEv->isAutoRepeat() && isActiveWindow()) {
+            // keep Space normal inside text and spinbox editors
+            QWidget* fw = qApp->focusWidget();
+            if (!qobject_cast<QLineEdit*>(fw) && !qobject_cast<QAbstractSpinBox*>(fw)) {
+                m_imageView->setShowOriginalOverride(event->type() == QEvent::KeyPress);
+                return true;
+            }
+        }
+    }
+    // clear hold-Space override if focus changes before key release
+    if (m_imageView && (event->type() == QEvent::WindowDeactivate || event->type() == QEvent::FocusIn))
+        m_imageView->setShowOriginalOverride(false);
+    return QMainWindow::eventFilter(watched, event);
 }
